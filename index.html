@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GHOSTFORM // Private Form Builder</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script defer src="https://unpkg.com/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/crypto-js/4.1.1/crypto-js.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Space Mono', monospace; background-color: #f0f0f0; }
+        .neo-brutal { border: 4px solid #000; box-shadow: 8px 8px 0px #000; transition: all 0.2s; }
+        .neo-brutal:active:not(.no-click) { transform: translate(4px, 4px); box-shadow: 0px 0px 0px #000; }
+        .neo-input { border: 3px solid #000; box-shadow: 4px 4px 0px #000; }
+        [x-cloak] { display: none !important; }
+    </style>
+</head>
+<body class="p-4 md:p-10 text-black">
+
+    <div x-data="ghostForm()" class="max-w-5xl mx-auto">
+        
+        <header class="flex flex-col md:flex-row justify-between items-center mb-12 gap-6">
+            <div class="neo-brutal bg-[#adff2f] p-4 rotate-[-1deg]">
+                <h1 class="text-3xl font-black italic tracking-tighter">GHOSTFORM_v1.0</h1>
+            </div>
+            
+            <div class="flex gap-4">
+                <button @click="showGuide = true" class="neo-brutal bg-white px-4 py-2 font-bold text-xs uppercase" x-text="t('btn_guide')"></button>
+                <button @click="lang = lang === 'id' ? 'en' : 'id'" class="neo-brutal bg-cyan-400 px-4 py-2 font-bold text-xs uppercase" x-text="lang === 'id' ? 'EN' : 'ID'"></button>
+            </div>
+        </header>
+
+        <div class="flex gap-2 mb-[-4px] relative z-10 overflow-x-auto">
+            <button @click="tab = 'build'" :class="tab === 'build' ? 'bg-yellow-400' : 'bg-white text-slate-400'" class="neo-brutal px-6 py-3 font-black uppercase text-sm" x-text="t('tab_build')"></button>
+            <button @click="tab = 'decrypt'" :class="tab === 'decrypt' ? 'bg-purple-400' : 'bg-white text-slate-400'" class="neo-brutal px-6 py-3 font-black uppercase text-sm" x-text="t('tab_decrypt')"></button>
+            <button @click="tab = 'faq'" :class="tab === 'faq' ? 'bg-pink-400' : 'bg-white text-slate-400'" class="neo-brutal px-6 py-3 font-black uppercase text-sm">FAQ</button>
+        </div>
+
+        <div class="neo-brutal bg-white p-6 md:p-10 min-h-[500px]">
+            
+            <div x-show="tab === 'build'" x-cloak class="space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-10">
+                    <div class="space-y-6">
+                        <div class="flex justify-between items-center border-b-4 border-black pb-2">
+                            <h2 class="text-xl font-black uppercase" x-text="t('form_structure')"></h2>
+                            <button @click="addField()" class="bg-black text-white px-3 py-1 text-xs font-bold">+ FIELD</button>
+                        </div>
+                        <template x-for="(field, index) in fields" :key="field.id">
+                            <div class="neo-brutal bg-slate-100 p-4 flex gap-3 items-center">
+                                <input type="text" x-model="field.label" class="neo-input w-full p-2 text-sm outline-none" :placeholder="t('ph_label')">
+                                <button @click="removeField(index)" class="text-red-600 font-black">X</button>
+                            </div>
+                        </template>
+                    </div>
+
+                    <div class="space-y-6">
+                        <h2 class="text-xl font-black uppercase border-b-4 border-black pb-2" x-text="t('config')"></h2>
+                        
+                        <div class="space-y-4">
+                            <div>
+                                <label class="block text-xs font-bold mb-1">SERVICE TYPE</label>
+                                <select x-model="serviceType" class="neo-input w-full p-3 font-bold bg-white">
+                                    <option value="getform">GETFORM.IO</option>
+                                    <option value="discord">DISCORD WEBHOOK</option>
+                                </select>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1" x-text="serviceType === 'getform' ? 'ENDPOINT URL' : 'WEBHOOK URL'"></label>
+                                <input type="text" x-model="config.url" class="neo-input w-full p-3 text-xs" placeholder="https://...">
+                                <template x-if="serviceType === 'discord'">
+                                    <p class="text-[10px] mt-2 italic text-slate-500">* Discord: Channel Settings > Integrations > Webhooks > Copy URL.</p>
+                                </template>
+                            </div>
+
+                            <div>
+                                <label class="block text-xs font-bold mb-1" x-text="t('enc_pass')"></label>
+                                <input type="password" x-model="config.password" class="neo-input w-full p-3 bg-yellow-50" placeholder="Min. 8 characters">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-12 pt-8 border-t-4 border-black">
+                    <h2 class="text-2xl font-black uppercase mb-6 text-center italic underline">LIVE_PREVIEW</h2>
+                    <div class="max-w-lg mx-auto neo-brutal bg-[#adff2f] p-8">
+                        <form @submit.prevent="submitForm()" class="space-y-4">
+                            <template x-for="field in fields">
+                                <div>
+                                    <label class="block text-sm font-black mb-1 uppercase" x-text="field.label"></label>
+                                    <input type="text" x-model="formData[field.label]" required class="neo-input w-full p-2">
+                                </div>
+                            </template>
+                            <button type="submit" :disabled="loading" class="neo-brutal w-full bg-black text-white font-black py-4 uppercase tracking-widest hover:bg-slate-800 disabled:opacity-50">
+                                <span x-text="loading ? t('btn_sending') : t('btn_send')"></span>
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+            <div x-show="tab === 'decrypt'" x-cloak class="max-w-2xl mx-auto space-y-6">
+                <h2 class="text-2xl font-black uppercase italic" x-text="t('tab_decrypt')"></h2>
+                <div class="space-y-4">
+                    <textarea x-model="decryptInput" rows="6" class="neo-input w-full p-4 font-mono text-xs" :placeholder="t('ph_cipher')"></textarea>
+                    <input type="password" x-model="decryptPassword" class="neo-input w-full p-3 bg-purple-50" :placeholder="t('enc_pass')">
+                    <button @click="decryptData()" class="neo-brutal w-full bg-purple-400 py-3 font-black uppercase" x-text="t('btn_run_decrypt')"></button>
+                </div>
+
+                <div x-show="decryptedResult" class="neo-brutal bg-black text-[#adff2f] p-6 mt-6 overflow-auto">
+                    <p class="text-[10px] mb-2 font-bold">// DECRYPTED_SUCCESS</p>
+                    <pre class="text-sm" x-text="decryptedResult"></pre>
+                </div>
+            </div>
+
+            <div x-show="tab === 'faq'" x-cloak class="max-w-3xl mx-auto space-y-6">
+                <div class="neo-brutal p-6 bg-pink-100">
+                    <h3 class="font-black mb-2 uppercase">Q: Kenapa datanya tidak terbaca di Discord/Getform?</h3>
+                    <p class="text-sm">A: Karena GhostForm menggunakan <strong>Zero-Knowledge Encryption</strong>. Data dienkripsi di browser Anda sebelum dikirim. Hanya orang dengan password yang benar yang bisa membacanya di web ini.</p>
+                </div>
+                <div class="neo-brutal p-6 bg-cyan-100">
+                    <h3 class="font-black mb-2 uppercase">Q: Di mana password saya disimpan?</h3>
+                    <p class="text-sm">A: Tidak di mana pun. Kami tidak menyimpan password Anda di server kami. Jika Anda lupa password, data tersebut selamanya tidak bisa dibuka.</p>
+                </div>
+            </div>
+        </div>
+
+        <div x-show="showGuide" x-cloak class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90">
+            <div class="neo-brutal bg-white p-8 max-w-md w-full relative">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-black uppercase">GHOST_GUIDE</h2>
+                    <button @click="showGuide = false" class="font-black">X</button>
+                </div>
+                <div class="space-y-6 text-sm">
+                    <div class="flex gap-4">
+                        <div class="neo-brutal bg-yellow-400 w-8 h-8 flex items-center justify-center font-black">1</div>
+                        <p class="flex-1 font-bold" x-text="t('guide_1')"></p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="neo-brutal bg-cyan-400 w-8 h-8 flex items-center justify-center font-black">2</div>
+                        <p class="flex-1 font-bold" x-text="t('guide_2')"></p>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="neo-brutal bg-[#adff2f] w-8 h-8 flex items-center justify-center font-black">3</div>
+                        <p class="flex-1 font-bold" x-text="t('guide_3')"></p>
+                    </div>
+                </div>
+                <button @click="showGuide = false" class="neo-brutal w-full mt-8 bg-black text-white py-3 font-black uppercase">UNDERSTOOD</button>
+            </div>
+        </div>
+
+        <footer class="mt-12 text-center space-y-4">
+            <div class="flex justify-center gap-8 opacity-50 grayscale hover:grayscale-0 hover:opacity-100 transition-all">
+                <span class="font-black text-xs">AES-256</span>
+                <span class="font-black text-xs">DISCORD_WEBHOOK</span>
+                <span class="font-black text-xs">GETFORM_API</span>
+            </div>
+            <p class="text-[10px] font-bold tracking-[0.5em] text-slate-500 uppercase italic">Encrypted by GhostForm // No Logs // No Backdoors</p>
+        </footer>
+    </div>
+
+    <script>
+        function ghostForm() {
+            return {
+                lang: 'id',
+                tab: 'build',
+                showGuide: false,
+                loading: false,
+                fields: [{ id: 1, label: 'Full Name' }, { id: 2, label: 'Secret Message' }],
+                formData: {},
+                serviceType: 'getform',
+                config: { url: '', password: '' },
+                decryptInput: '',
+                decryptPassword: '',
+                decryptedResult: null,
+
+                i18n: {
+                    id: {
+                        btn_guide: 'Panduan Penggunaan',
+                        tab_build: 'Buat Form',
+                        tab_decrypt: 'Buka Pesan',
+                        form_structure: 'Struktur Pertanyaan',
+                        config: 'Konfigurasi Keamanan',
+                        ph_label: 'Nama Pertanyaan (Contoh: Nama)',
+                        enc_pass: 'Password Enkripsi',
+                        btn_send: 'Kirim Data Terenkripsi',
+                        btn_sending: 'Mengenkripsi...',
+                        btn_run_decrypt: 'Jalankan Dekripsi',
+                        ph_cipher: 'Tempel kode acak (ciphertext) di sini...',
+                        guide_1: 'Tambahkan field pertanyaan di tab Builder.',
+                        guide_2: 'Masukkan Password rahasia (Jangan sampai lupa!).',
+                        guide_3: 'Input URL Getform atau Discord Webhook, lalu submit!',
+                    },
+                    en: {
+                        btn_guide: 'Usage Guide',
+                        tab_build: 'Build Form',
+                        tab_decrypt: 'Decrypt Message',
+                        form_structure: 'Form Questions',
+                        config: 'Security Config',
+                        ph_label: 'Question Label (e.g., Name)',
+                        enc_pass: 'Encryption Password',
+                        btn_send: 'Send Encrypted Data',
+                        btn_sending: 'Encrypting...',
+                        btn_run_decrypt: 'Run Decryption',
+                        ph_cipher: 'Paste the ciphertext here...',
+                        guide_1: 'Add question fields in the Builder tab.',
+                        guide_2: 'Enter a secret password (Do not forget it!).',
+                        guide_3: 'Input Getform or Discord Webhook URL, then submit!',
+                    }
+                },
+
+                t(key) { return this.i18n[this.lang][key]; },
+
+                addField() {
+                    this.fields.push({ id: Date.now(), label: 'New Question' });
+                },
+
+                removeField(index) {
+                    this.fields.splice(index, 1);
+                },
+
+                async submitForm() {
+                    if(!this.config.url || this.config.password.length < 8) {
+                        alert("URL is required and Password must be min. 8 chars!");
+                        return;
+                    }
+
+                    this.loading = true;
+                    try {
+                        const jsonStr = JSON.stringify(this.formData);
+                        const ciphertext = CryptoJS.AES.encrypt(jsonStr, this.config.password).toString();
+                        
+                        let payload = {};
+                        if(this.serviceType === 'discord') {
+                            payload = { content: `**GhostForm New Entry (Encrypted):**\n\`\`\`${ciphertext}\`\`\`` };
+                        } else {
+                            payload = { encrypted_data: ciphertext, _timestamp: new Date().toISOString() };
+                        }
+
+                        const response = await fetch(this.config.url, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify(payload)
+                        });
+
+                        if(response.ok) {
+                            alert("Success! Data has been encrypted and sent.");
+                            this.formData = {};
+                        } else {
+                            throw new Error("Failed to send");
+                        }
+                    } catch (e) {
+                        alert("Error: " + e.message);
+                    } finally {
+                        this.loading = false;
+                    }
+                },
+
+                decryptData() {
+                    try {
+                        const bytes = CryptoJS.AES.decrypt(this.decryptInput.trim(), this.decryptPassword);
+                        const originalText = bytes.toString(CryptoJS.enc.Utf8);
+                        if(!originalText) throw new Error("Wrong password or invalid data");
+                        this.decryptedResult = JSON.stringify(JSON.parse(originalText), null, 4);
+                    } catch (e) {
+                        alert("Decryption Failed: " + e.message);
+                        this.decryptedResult = null;
+                    }
+                }
+            }
+        }
+    </script>
+</body>
+</html>
